@@ -1,0 +1,36 @@
+name: collect
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: collect
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out the data branch
+        run: |
+          git fetch --depth 1 origin data:refs/remotes/origin/data || true
+          if git rev-parse -q --verify origin/data; then
+            git worktree add -B data data origin/data
+          else
+            git worktree add --orphan -b data data
+          fi
+      - name: Collect
+        id: collect
+        continue-on-error: true
+        run: node scripts/collect.mjs data
+      - name: Save
+        working-directory: data
+        run: |
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Update castles'
+          git push origin data
+      - name: Report leagues that failed
+        if: steps.collect.outcome == 'failure'
+        run: exit 1

@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest'
+import { fetchSnapshot } from '../src/feed'
+import fixture from './fixtures/trade.json'
+
+const LEAGUE = 'HC SSF Conquerors of Wraeclast'
+
+/** Answers each request by host, as GGG's feed or the mirror would. */
+const network = (hosts: Record<string, () => Response>) => {
+  const asked: string[] = []
+  const fetcher = (async (url: string) => {
+    asked.push(url)
+    return hosts[new URL(url).host]!()
+  }) as unknown as typeof fetch
+  return { asked, fetcher }
+}
+const blocked = () => {
+  throw new TypeError('Failed to fetch')
+}
+const GGG = 'web.poecdn.com'
+const MIRROR = 'raw.githubusercontent.com'
+
+describe('fetching', () => {
+  it('leaves the mirror alone when GGG answers', async () => {
+    const { asked, fetcher } = network({ [GGG]: () => Response.json(fixture) })
+    expect((await fetchSnapshot(fetcher, LEAGUE)).castles).toHaveLength(100)
+    expect(asked).toEqual(['https://web.poecdn.com/api/endgame-castles/HC%20SSF%20Conquerors%20of%20Wraeclast'])
+  })
+  it('uses the mirror when GGG is blocked', async () => {
+    const { asked, fetcher } = network({ [GGG]: blocked, [MIRROR]: () => Response.json(fixture) })
+    expect(await fetchSnapshot(fetcher, LEAGUE)).toMatchObject({ league: LEAGUE })
+    expect(asked[1]).toBe('https://raw.githubusercontent.com/sengokudaikon/scalpel-castle-war/data/hc-ssf/latest.json')
+  })
+  it('reports the GGG error when both fail', async () => {
+    const { fetcher } = network({ [GGG]: blocked, [MIRROR]: () => new Response('', { status: 404 }) })
+    await expect(fetchSnapshot(fetcher, LEAGUE)).rejects.toThrow('Failed to fetch')
+  })
+})

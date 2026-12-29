@@ -1,0 +1,11 @@
+{
+  "manifestVersion": 1,
+  "id": "castle-war",
+  "version": "0.1.0",
+  "name": "Castle War",
+  "description": "Live map of the Conquerors of Wraeclast castle war: who holds what, which castles your army can siege, and alerts while you map.",
+  "author": "sengokudaikon",
+  "homepage": "https://github.com/sengokudaikon/scalpel-castle-war",
+  "scalpelMinVersion": ">=1.1.0",
+  "poeVersions": [2]
+}
