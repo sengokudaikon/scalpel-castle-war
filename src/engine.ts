@@ -62,6 +62,8 @@ export interface State {
   selected: number | null
   loading: boolean
   error: string | null
+  /** What pressing Refresh did, for a few seconds. */
+  refreshed: string | null
   scan: Scan | null
   /** The open list, or null for the map alone. */
   view: View | null
@@ -89,6 +91,7 @@ const FOLLOW_MS = 500
 const FOCUS_FRESH_MS = 60_000
 /** How long opening the tab may take after settings are picked in the radial menu. */
 const SETTINGS_ASKED_MS = 2000
+const REFRESHED_MS = 5000
 const MAX_LOG = 60
 const MAX_READINGS = 30
 /** How far tooltip and feed commander counts may differ for a Power reading to be kept. */
@@ -105,6 +108,7 @@ export class Engine {
   private listeners = new Set<() => void>()
   private timers: ReturnType<typeof setTimeout>[] = []
   private closeAlert: ReturnType<typeof setTimeout> | undefined
+  private clearRefreshed: ReturnType<typeof setTimeout> | undefined
   private follower = false
   private followed = ''
   private focusAt = Date.now() - FOCUS_FRESH_MS
@@ -129,6 +133,7 @@ export class Engine {
       selected: null,
       loading: false,
       error: null,
+      refreshed: null,
       scan: null,
       view: 'all',
       settingsOpen: false,
@@ -228,6 +233,7 @@ export class Engine {
     this.stopped = true
     this.stopTimers()
     clearTimeout(this.closeAlert)
+    clearTimeout(this.clearRefreshed)
     stopReader()
   }
 
@@ -240,6 +246,20 @@ export class Engine {
     const failed = results.find((r) => r.status === 'rejected')
     if (failed) this.ctx.log('castle feed failed', failed.reason)
     this.set({ loading: false, error: failed ? 'Couldn’t reach the castle feed. Trying again within 5 minutes.' : null })
+  }
+
+  /** Refreshes because the player asked, so it says what came of it. */
+  async refreshNow(): Promise<void> {
+    const { league } = this.state
+    const before = this.state.snapshots[league]?.updatedAt ?? 0
+    clearTimeout(this.clearRefreshed)
+    this.set({ refreshed: null })
+    await this.refresh()
+    const { error, snapshots } = this.state
+    if (this.stopped || error || this.state.league !== league) return
+    const newer = (snapshots[league]?.updatedAt ?? 0) > before
+    this.set({ refreshed: newer ? 'Castles updated.' : 'Nothing newer yet.' })
+    this.clearRefreshed = setTimeout(() => this.set({ refreshed: null }), REFRESHED_MS)
   }
 
   private async load(league: LeagueName): Promise<void> {
@@ -300,7 +320,7 @@ export class Engine {
   }
 
   view(league: LeagueName): void {
-    this.set({ league, selected: null, scan: null })
+    this.set({ league, selected: null, scan: null, refreshed: null })
     void this.refresh()
   }
 

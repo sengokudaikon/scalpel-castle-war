@@ -22,12 +22,14 @@ const MIRROR = 'raw.githubusercontent.com'
 describe('fetching', () => {
   it('leaves the mirror alone when GGG answers', async () => {
     const { asked, fetcher } = network({ [GGG]: () => Response.json(fixture) })
-    expect((await fetchSnapshot(fetcher, LEAGUE)).castles).toHaveLength(100)
+    const live = await fetchSnapshot(fetcher, LEAGUE)
+    expect(live.castles).toHaveLength(100)
+    expect(live.backup).toBeUndefined()
     expect(asked).toEqual(['https://web.poecdn.com/api/endgame-castles/HC%20SSF%20Conquerors%20of%20Wraeclast'])
   })
   it('uses the mirror when GGG is blocked', async () => {
     const { asked, fetcher } = network({ [GGG]: blocked, [MIRROR]: () => Response.json(fixture) })
-    expect(await fetchSnapshot(fetcher, LEAGUE)).toMatchObject({ league: LEAGUE })
+    expect(await fetchSnapshot(fetcher, LEAGUE)).toMatchObject({ league: LEAGUE, backup: true })
     expect(asked[1]).toBe('https://raw.githubusercontent.com/sengokudaikon/scalpel-castle-war/data/hc-ssf/latest.json')
   })
   it('reports the GGG error when both fail', async () => {

@@ -42,7 +42,7 @@ npm test
 npm run build
 ```
 
-Under Scalpel's own `npm run dev`, GGG's feed is blocked by the browser, so castle data comes only from this repository's `data` branch.
+Under Scalpel's own `npm run dev`, GGG's feed is blocked by the browser, so castle data comes only from this repository's `data` branch. That copy can be hours old. For live data, run the built app with `npx electron-vite preview`.
 
 Then load `dist` with Scalpel's Settings, Developer, "Load unpacked plugin...".
 

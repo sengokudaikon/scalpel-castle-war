@@ -157,3 +157,16 @@ it('closes the window\u2019s settings when it hides or is asked to show somethin
   await main.toggleMap()
   expect(map.state.settingsOpen).toBe(false)
 })
+
+it('says what pressing Refresh did, and not what the timer did', async () => {
+  const { host, map } = await started()
+  expect(map.state.refreshed).toBeNull()
+  await map.refreshNow()
+  expect(map.state.refreshed).toBe('Nothing newer yet.')
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(map.state.refreshed).toBeNull()
+  castleFalls(host)
+  await map.refreshNow()
+  expect(map.state.refreshed).toBe('Castles updated.')
+  map.stop()
+})

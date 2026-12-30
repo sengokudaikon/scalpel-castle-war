@@ -36,6 +36,8 @@ export interface Snapshot {
   league: LeagueName
   updatedAt: number
   castles: Castle[]
+  /** From this repository's copy, which can be hours old. */
+  backup?: true
 }
 
 const FEED = 'https://web.poecdn.com/api/endgame-castles/'
@@ -95,8 +97,9 @@ export async function fetchSnapshot(fetcher: typeof fetch, league: LeagueName): 
     return await get(FEED + encodeURIComponent(league))
   } catch (direct) {
     const slug = LEAGUES.find((l) => l.name === league)?.slug
-    return get(`${MIRROR}${slug}/latest.json`).catch(() => {
+    const copy = await get(`${MIRROR}${slug}/latest.json`).catch(() => {
       throw direct
     })
+    return { ...copy, backup: true }
   }
 }
