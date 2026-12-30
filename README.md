@@ -46,8 +46,8 @@ Under Scalpel's own `npm run dev`, GGG's feed is blocked by the browser, so cast
 
 Then load `dist` with Scalpel's Settings, Developer, "Load unpacked plugin...".
 
-Castle data comes from the [Path of Exile developer API](https://www.pathofexile.com/developer/docs). Trade castle names were checked against [exalted.gg](https://exalted.gg) and [poe2-castle-map](https://github.com/moranmoa/poe2-castle-map).
+Castle data comes from the [Path of Exile developer API](https://www.pathofexile.com/developer/docs).
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
-MIT licensed.
+[License](LICENSE)
