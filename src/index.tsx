@@ -49,8 +49,9 @@ export default function activate(ctx: Host): PluginTeardown {
       return show(container, false)
     },
   })
-  ctx.registerHotkey({ label: ring ? 'Castle war menu' : 'Find castle on map' }, () =>
-    void (ring ? openRing() : engine.showOnMap()).catch((err) => ctx.log('hotkey failed', err)),
+  ctx.registerHotkey(
+    { label: ring ? 'Castle war menu' : 'Find castle on map' },
+    () => void (ring ? openRing() : engine.showOnMap()).catch((err) => ctx.log('hotkey failed', err)),
   )
   ctx.registerOverlay(
     {

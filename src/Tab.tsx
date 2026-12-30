@@ -50,7 +50,7 @@ export function Tab({ engine, openExternal, ring, popped = false }: Props) {
   const [now, setNow] = useState(Date.now)
 
   useEffect(() => {
-    if (!popped) void engine.sync()
+    if (!popped) void engine.catchUp()
     const t = setInterval(() => setNow(Date.now()), popped ? 5000 : 30_000)
     return () => clearInterval(t)
   }, [engine, popped])
@@ -80,13 +80,19 @@ export function Tab({ engine, openExternal, ring, popped = false }: Props) {
     if (!war) return []
     const text = search.trim().toLowerCase()
     const pool =
-      view === 'reach' ? reach.map((r) => r.castle) : view === 'mine' ? war.snapshot.castles.filter(isMine) : war.snapshot.castles
+      view === 'reach'
+        ? reach.map((r) => r.castle)
+        : view === 'mine'
+          ? war.snapshot.castles.filter(isMine)
+          : war.snapshot.castles
     const found = pool.filter(
       (c) =>
         (!only || c.faction === only) &&
         (!text || label(c).toLowerCase().includes(text) || (c.account ?? '').toLowerCase().includes(text)),
     )
-    return view === 'reach' ? found : found.sort((a, b) => Number(a.destroyed) - Number(b.destroyed) || a.strength - b.strength)
+    return view === 'reach'
+      ? found
+      : found.sort((a, b) => Number(a.destroyed) - Number(b.destroyed) || a.strength - b.strength)
   }, [war, view, reach, search, only, settings.account, learned])
 
   const narrowed = only !== null || search.trim() !== '' || view === 'reach' || view === 'mine'
@@ -153,7 +159,12 @@ export function Tab({ engine, openExternal, ring, popped = false }: Props) {
     <div className={popped ? 'cw cw-popped' : 'cw'}>
       <style>{CSS}</style>
       <div className="cw-row">
-        <select className="cw-field cw-league" aria-label="League" value={league} onChange={(e) => engine.view(e.target.value as LeagueName)}>
+        <select
+          className="cw-field cw-league"
+          aria-label="League"
+          value={league}
+          onChange={(e) => engine.view(e.target.value as LeagueName)}
+        >
           {LEAGUES.map((l) => (
             <option key={l.name} value={l.name}>
               {l.label}
@@ -162,7 +173,11 @@ export function Tab({ engine, openExternal, ring, popped = false }: Props) {
         </select>
         {popped && war && factions}
         <span className="cw-grow" />
-        <span className="cw-dim cw-age" title="Age of the castle feed" style={age > STALE_MS ? { color: 'var(--warn)' } : undefined}>
+        <span
+          className="cw-dim cw-age"
+          title="Age of the castle feed"
+          style={age > STALE_MS ? { color: 'var(--warn)' } : undefined}
+        >
           {snapshot ? `${duration(age)} ago` : state.loading ? 'Loading' : ''}
         </span>
         <button
@@ -206,9 +221,7 @@ export function Tab({ engine, openExternal, ring, popped = false }: Props) {
       )}
       {state.error && <Notice>{state.error}</Notice>}
       {!state.error && snapshot?.backup && age > STALE_MS && (
-        <Notice>
-          {`Can’t reach GGG’s live feed from here. This is a backup copy from ${duration(age)} ago.`}
-        </Notice>
+        <Notice>{`Can’t reach GGG’s live feed from here. This is a backup copy from ${duration(age)} ago.`}</Notice>
       )}
       {state.refreshed && <Notice ok={state.refreshed === 'Castles updated.'}>{state.refreshed}</Notice>}
       {!popped && !settings.account.trim() && !settings.faction && settings.army <= 0 && (
@@ -250,7 +263,12 @@ export function Tab({ engine, openExternal, ring, popped = false }: Props) {
             )}
             <div className="cw-tabs" role="group" aria-label="Lists">
               {VIEWS.map(([v, text]) => (
-                <button key={v} type="button" aria-pressed={view === v} onClick={() => engine.showList(popped && view === v ? null : v)}>
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={view === v}
+                  onClick={() => engine.showList(popped && view === v ? null : v)}
+                >
                   {text}
                 </button>
               ))}
@@ -289,7 +307,8 @@ export function Tab({ engine, openExternal, ring, popped = false }: Props) {
         </div>
       )
     }
-    if (view === 'holders') return <Holders war={war} only={only} onPick={(name) => (setSearch(name), engine.showList('all'))} />
+    if (view === 'holders')
+      return <Holders war={war} only={only} onPick={(name) => (setSearch(name), engine.showList('all'))} />
     if (view === 'mine' && !settings.account.trim()) return needsSetup('Add your account name to list your castles.')
     if (view === 'reach' && (!mine || settings.army <= 0)) {
       return needsSetup('Add your faction and army Power to see what you can siege.')
@@ -324,7 +343,7 @@ export function Tab({ engine, openExternal, ring, popped = false }: Props) {
       if (c.destroyed || !war) return ''
       if (view === 'reach') {
         const hours = reach.find((r) => r.castle === c)?.hours ?? 0
-        return `needs ${rough(war.siegePower(c))}, ${hours === 0 ? 'siege now' : inAbout(hours)}`
+        return `needs ${rough(war.siegePower(c))}, ${hours === 0 ? 'can start now' : inAbout(hours)}`
       }
       if (view === 'mine') {
         const add = war.commandersToHold(c)
@@ -386,7 +405,10 @@ function Details(p: {
   if (!c.destroyed) {
     facts.push(
       ['Owner', c.account ?? 'nobody'],
-      ['Strength', c.strength >= 1 && war.hourly(c) >= 0 ? '100%, holding' : `${percent(c.strength)}, ${rate(war.hourly(c))}`],
+      [
+        'Strength',
+        c.strength >= 1 && war.hourly(c) >= 0 ? '100%, holding' : `${percent(c.strength)}, ${rate(war.hourly(c))}`,
+      ],
       ['Power', `about ${rough(war.power(c))}`],
       ['Commanders', add ? `${count(c.commanders)}, ${count(add)} short of holding` : count(c.commanders)],
     )
@@ -395,7 +417,9 @@ function Details(p: {
   if (c.underAttack) facts.push(['Attack', 'under attack'])
   if (c.bloodMoon) facts.push(['Event', 'Blood Moon'])
   if (c.weaponPrepared) facts.push(['Siege weapon', 'ready'])
-  else if (c.weaponReadyAt) facts.push(['Siege weapon', c.weaponReadyAt > now ? `ready in ${duration(c.weaponReadyAt - now)}` : 'due now'])
+  else if (c.weaponReadyAt)
+    facts.push(['Siege weapon', c.weaponReadyAt > now ? `ready in ${duration(c.weaponReadyAt - now)}` : 'due now'])
+  else if (c.weaponPreparing) facts.push(['Siege weapon', 'being prepared'])
   else if (c.hasWeapon) facts.push(['Siege weapon', 'here'])
   const [verdict, color] = siegeAnswer()
   return (
@@ -404,7 +428,12 @@ function Details(p: {
         {c.faction && !c.destroyed && <Mark faction={c.faction} size={12} />}
         <span className="cw-title">{label(c)}</span>
         <span className="cw-dim cw-grow">{c.faction}</span>
-        <button type="button" className="cw-btn cw-icon cw-quiet" aria-label="Close castle" onClick={() => p.onSelect(null)}>
+        <button
+          type="button"
+          className="cw-btn cw-icon cw-quiet"
+          aria-label="Close castle"
+          onClick={() => p.onSelect(null)}
+        >
           <Icon name="close" />
         </button>
       </div>
@@ -438,19 +467,32 @@ function Details(p: {
   function siegeAnswer(): [string, string] {
     if (c.destroyed) return ['Destroyed', '--text-dim']
     if (!c.faction) return ['Nobody holds it', '--text-dim']
-    if (c.faction === p.mine) return add ? [`Your faction is losing it: ${count(add)} more commanders would hold it`, '--warn'] : ['Your faction is holding it', '--text']
+    if (c.faction === p.mine)
+      return add
+        ? [`Your faction is losing it: ${count(add)} more commanders would hold it`, '--warn']
+        : ['Your faction is holding it', '--text']
     const needed = `about ${rough(war.siegePower(c))}`
     if (p.army <= 0) return [`A siege needs ${needed} Power`, '--text']
     const hours = war.hoursUntilReach(c, p.army)
-    if (hours === 0) return [`You can siege it now: needs ${needed}`, '--match']
-    if (hours !== null && hours <= FORECAST_HOURS) return [`In reach ${inAbout(hours)}: needs ${needed} now`, '--accent']
+    if (hours === 0) return [`You can start a siege: needs ${needed}, more to win`, '--match']
+    if (hours !== null && hours <= FORECAST_HOURS)
+      return [`In reach ${inAbout(hours)}: needs ${needed} now`, '--accent']
     return [`Out of reach: needs ${needed}, you have ${count(p.army)}`, '--text']
   }
 }
 
+const FROM_SCALPEL = 'scalpel'
 const FROM_CASTLES = 'auto'
 
-function SettingsForm({ ring, settings: s, onChange }: { ring: boolean; settings: Settings; onChange: (patch: Partial<Settings>) => void }) {
+function SettingsForm({
+  ring,
+  settings: s,
+  onChange,
+}: {
+  ring: boolean
+  settings: Settings
+  onChange: Engine['update']
+}) {
   return (
     <div>
       <section className="cw-group">
@@ -467,9 +509,21 @@ function SettingsForm({ ring, settings: s, onChange }: { ring: boolean; settings
           />
         </div>
         <SettingSelectBox
+          label="League"
+          value={s.league ?? FROM_SCALPEL}
+          options={[
+            { value: FROM_SCALPEL, label: 'Same as Scalpel' },
+            ...LEAGUES.map((l) => ({ value: l.name, label: l.label })),
+          ]}
+          onChange={(v) => onChange({ league: LEAGUES.find((l) => l.name === v)?.name ?? null })}
+        />
+        <SettingSelectBox
           label="Faction"
           value={s.faction ?? FROM_CASTLES}
-          options={[{ value: FROM_CASTLES, label: 'From my castles' }, ...FACTIONS.map((f) => ({ value: f, label: f }))]}
+          options={[
+            { value: FROM_CASTLES, label: 'From my castles' },
+            ...FACTIONS.map((f) => ({ value: f, label: f })),
+          ]}
           onChange={(v) => onChange({ faction: FACTIONS.find((f) => f === v) ?? null })}
         />
         <div>
@@ -488,8 +542,8 @@ function SettingsForm({ ring, settings: s, onChange }: { ring: boolean; settings
       <section className="cw-group">
         <div className="settings-section-title">Alerts</div>
         <p className="cw-hint">
-          Open the map window for {ALERT_MS / 1000} seconds when one of these happens. The castle feed runs minutes behind, so news of an
-          attack often comes too late.
+          Open the map window for {ALERT_MS / 1000} seconds when one of these happens. The castle feed runs minutes
+          behind, so news of an attack often comes too late.
         </p>
         <div>
           {ALERTS.map(([kind, text]) => (
@@ -498,7 +552,7 @@ function SettingsForm({ ring, settings: s, onChange }: { ring: boolean; settings
               inlineLabel
               label={text}
               checked={s.alerts[kind]}
-              onChange={(on) => onChange({ alerts: { ...s.alerts, [kind]: on } })}
+              onChange={(on) => onChange({ alerts: { [kind]: on } })}
             />
           ))}
         </div>

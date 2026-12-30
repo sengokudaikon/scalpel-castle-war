@@ -31,18 +31,30 @@ export const RING_ICONS = {
   window: glyph('<path d="M6 12l12-5 12 5 12-5v29l-12 5-12-5-12 5z"/><path d="M18 7v29M30 12v29"/>'),
   reach: glyph('<path d="M9 9l26 26M39 9L13 35M8 30l10 10M40 30L30 40"/>'),
   mine: glyph('<path d="M12 43V6M12 8h26l-7 9 7 9H12"/>'),
-  settings: glyph('<path d="M6 14h20M36 14h6M6 34h6M22 34h20"/><circle cx="31" cy="14" r="5"/><circle cx="17" cy="34" r="5"/>'),
+  settings: glyph(
+    '<path d="M6 14h20M36 14h6M6 34h6M22 34h20"/><circle cx="31" cy="14" r="5"/><circle cx="17" cy="34" r="5"/>',
+  ),
 }
 
 const line = (d: string) => (
-  <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+  <svg
+    viewBox="0 0 48 48"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={4}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden
+  >
     <path d={d} />
   </svg>
 )
 
 export const UI_ICONS = {
   refresh: line('M40 14v11H29M8 34V23h11M39 25a16 16 0 0 0-28-10l-3 4M9 23a16 16 0 0 0 28 10l3-4'),
-  settings: line('M6 14h19M37 14h5M6 34h5M23 34h19M31 8a6 6 0 1 0 0 12a6 6 0 1 0 0-12M17 28a6 6 0 1 0 0 12a6 6 0 1 0 0-12'),
+  settings: line(
+    'M6 14h19M37 14h5M6 34h5M23 34h19M31 8a6 6 0 1 0 0 12a6 6 0 1 0 0-12M17 28a6 6 0 1 0 0 12a6 6 0 1 0 0-12',
+  ),
   back: line('M20 10L6 24l14 14M6 24h36'),
   close: line('M12 12l24 24M36 12L12 36'),
   plus: line('M24 10v28M10 24h28'),

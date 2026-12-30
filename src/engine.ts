@@ -5,7 +5,7 @@
 
 import type { ScalpelPluginContext } from '@scalpelpoe/plugin-sdk'
 import { changes, type EventKind } from './events'
-import { type Faction, FACTIONS, fetchSnapshot, isLeague, LEAGUES, type LeagueName, type Snapshot } from './feed'
+import { type Castle, type Faction, fetchSnapshot, isLeague, LEAGUES, type LeagueName, type Snapshot } from './feed'
 import { type Reading, sameAccount, toReading, War } from './model'
 import { castleLabel, castleName, type NameBook } from './names'
 import { readScreen, stopReader } from './scan'
@@ -13,6 +13,8 @@ import { findCastle, parseTooltip } from './tooltip'
 
 export interface Settings {
   account: string
+  /** Null: the league set in Scalpel, which may not offer SSF ones. */
+  league: LeagueName | null
   /** Null: use the faction of the account's castles. */
   faction: Faction | null
   army: number
@@ -21,8 +23,11 @@ export interface Settings {
   scanDelay: number
 }
 
+type Patch = Partial<Omit<Settings, 'alerts'>> & { alerts?: Partial<Settings['alerts']> }
+
 const DEFAULTS: Settings = {
   account: '',
+  league: null,
   faction: null,
   army: 0,
   alerts: { 'lost-mine': false, 'attack-mine': false, gained: false, weapon: false, destroyed: false },
@@ -51,7 +56,7 @@ interface Scan {
 
 export interface State {
   settings: Settings
-  /** The league played, from Scalpel. */
+  /** The league played, which alerts and finding a castle are about. */
   home: LeagueName
   /** The league on screen. */
   league: LeagueName
@@ -74,6 +79,7 @@ export interface State {
 /** What the main overlay last asked the map window to show. */
 interface Focus {
   at: number
+  league: LeagueName
   selected?: number | null
   scan?: Scan
   view?: View
@@ -99,12 +105,20 @@ const MAX_DRIFT = 0.03
 
 const homeLeague = (name: string): LeagueName => (isLeague(name) ? name : LEAGUES[0].name)
 
+const merge = (settings: Settings, patch: Patch | null): Settings => ({
+  ...settings,
+  ...patch,
+  alerts: { ...settings.alerts, ...patch?.alerts },
+})
+
 export function myFaction(settings: Settings, snapshot: Snapshot | undefined): Faction | null {
   return settings.faction ?? snapshot?.castles.find((c) => sameAccount(c.account, settings.account))?.faction ?? null
 }
 
 export class Engine {
   state: State
+  /** The league set in Scalpel. */
+  private scalpelLeague: LeagueName
   private listeners = new Set<() => void>()
   private timers: ReturnType<typeof setTimeout>[] = []
   private closeAlert: ReturnType<typeof setTimeout> | undefined
@@ -122,6 +136,7 @@ export class Engine {
 
   constructor(private readonly ctx: ScalpelPluginContext) {
     const home = homeLeague(ctx.getLeague())
+    this.scalpelLeague = home
     this.state = {
       settings: DEFAULTS,
       home,
@@ -157,7 +172,8 @@ export class Engine {
     const last = await this.ctx.storage.get<Snapshot>('last')
     if (this.stopped) return
     if (last) this.set({ snapshots: { [last.league]: last } })
-    this.watchLeague()
+    void this.ctx.storage.set('open', await this.ctx.isOverlayVisible())
+    this.ctx.onLeagueChange(() => void this.refresh())
     this.timers.push(setInterval(() => void this.refresh(), POLL_MS))
     await this.refresh()
   }
@@ -166,31 +182,37 @@ export class Engine {
   async follow(): Promise<void> {
     this.follower = true
     this.set({ view: null })
-    this.watchLeague()
+    void this.ctx.storage.set('open', true)
     this.ctx.onOverlayVisibility((visible) => {
+      void this.ctx.storage.set('open', visible)
       this.stopTimers()
       if (visible) this.resume()
       else this.showSettings(false)
     })
     this.resume()
     const last = await this.ctx.storage.get<Snapshot>('last')
-    if (last && !this.state.snapshots[last.league]) this.set({ snapshots: { ...this.state.snapshots, [last.league]: last } })
+    if (last && !this.state.snapshots[last.league])
+      this.set({ snapshots: { ...this.state.snapshots, [last.league]: last } })
   }
 
   private resume(): void {
     this.timers.push(
-      setInterval(() => void this.sync(), FOLLOW_MS),
+      setInterval(() => void this.catchUp(), FOLLOW_MS),
       setInterval(() => void this.refresh(), POLL_MS),
     )
     void this.refresh()
   }
 
-  private watchLeague(): void {
-    this.ctx.onLeagueChange((name) => {
-      const home = homeLeague(name)
-      this.set({ home, league: home, selected: null })
-      void this.refresh()
-    })
+  /** Takes over what the other copy stored, and loads its league if that is new. */
+  async catchUp(): Promise<void> {
+    const { league } = this.state
+    await this.sync()
+    if (this.state.league !== league) await this.refresh()
+  }
+
+  private findHome(): void {
+    const home = this.state.settings.league ?? this.scalpelLeague
+    if (home !== this.state.home) this.set({ home, league: home, selected: null, scan: null })
   }
 
   private stopTimers(): void {
@@ -202,12 +224,13 @@ export class Engine {
   async sync(): Promise<void> {
     const { storage } = this.ctx
     const edits = this.edits
-    const [settings, learned, readings, log, focus] = await Promise.all([
-      storage.get<Partial<Settings>>('settings'),
+    const [settings, learned, readings, log, focus, league] = await Promise.all([
+      storage.get<Patch>('settings'),
       storage.get<NameBook>('names'),
       storage.get<Reading[]>('readings'),
       storage.get<LogEntry[]>('log'),
       storage.get<Focus>('focus'),
+      storage.get<LeagueName>('league'),
     ])
     if (this.stopped) return
     const stored = JSON.stringify([settings, learned, readings, log])
@@ -216,16 +239,24 @@ export class Engine {
     if (current && stored !== this.followed) {
       this.followed = stored
       this.set({
-        settings: { ...DEFAULTS, ...settings, alerts: { ...DEFAULTS.alerts, ...settings?.alerts } },
+        settings: merge(DEFAULTS, settings),
         learned: learned ?? {},
         readings: readings ?? [],
         log: log ?? [],
       })
     }
+    // Scalpel tells neither copy about every change, and the map window's own
+    // answer never changes, so the main copy looks and passes it on.
+    if (this.follower) this.scalpelLeague = league ?? this.scalpelLeague
+    else {
+      this.scalpelLeague = homeLeague(this.ctx.getLeague())
+      if (league !== this.scalpelLeague) void storage.set('league', this.scalpelLeague)
+    }
+    this.findHome()
     if (this.follower && focus && focus.at > this.focusAt) {
       this.focusAt = focus.at
       const { selected = null, scan = null, view = null, alert } = focus
-      if (scan || view || alert) this.set({ league: this.state.home, selected, scan, view, settingsOpen: false })
+      if (scan || view || alert) this.set({ league: focus.league, selected, scan, view, settingsOpen: false })
     }
   }
 
@@ -245,7 +276,10 @@ export class Engine {
     const results = await Promise.allSettled([...new Set([home, league])].map((l) => this.load(l)))
     const failed = results.find((r) => r.status === 'rejected')
     if (failed) this.ctx.log('castle feed failed', failed.reason)
-    this.set({ loading: false, error: failed ? 'Couldn’t reach the castle feed. Trying again within 5 minutes.' : null })
+    this.set({
+      loading: false,
+      error: failed ? 'Couldn’t reach the castle feed. Trying again within 5 minutes.' : null,
+    })
   }
 
   /** Refreshes because the player asked, so it says what came of it. */
@@ -265,7 +299,12 @@ export class Engine {
   private async load(league: LeagueName): Promise<void> {
     const next = await fetchSnapshot(this.ctx.fetch, league)
     const prev = this.state.snapshots[league]
-    if (this.stopped || (prev && prev.updatedAt > next.updatedAt)) return
+    if (this.stopped) return
+    if (prev && prev.updatedAt > next.updatedAt) {
+      // An older backup says nothing new, only that GGG's feed is down.
+      if (next.backup) throw new Error('Only an older backup copy is available')
+      return
+    }
     this.set({ snapshots: { ...this.state.snapshots, [league]: next } })
     if (this.follower || league !== this.state.home) return
     void this.ctx.storage.set('last', next)
@@ -278,7 +317,7 @@ export class Engine {
     const fresh = changes(prev, next, { faction: mine, account: settings.account }).map((e): LogEntry => {
       const name = castleLabel(e.castle, next.league, learned)
       const text = {
-        'lost-mine': `You lost ${name}${e.castle.faction ? ` to ${e.castle.faction}` : ''}`,
+        'lost-mine': `You lost ${name}${e.castle.destroyed ? ': it was destroyed' : e.castle.faction ? ` to ${e.castle.faction}` : ''}`,
         'attack-mine': `${name} is under attack`,
         gained: `${mine} took ${name}${e.before.faction ? ` from ${e.before.faction}` : ''}`,
         weapon: `Siege weapon ready at ${name}`,
@@ -291,29 +330,39 @@ export class Engine {
     this.set({ log })
     void this.ctx.storage.set('log', log)
     const news = fresh.find((e) => settings.alerts[e.kind])
-    if (news) void this.alert(news.index)
+    if (news) void this.alert(news)
   }
 
   /** Opens the map window on a castle for a while, unless the player already has it open. */
-  private async alert(selected: number): Promise<void> {
-    if (this.closeAlert === undefined && (await this.ctx.isOverlayVisible())) return
+  private async alert({ league, index }: LogEntry): Promise<void> {
+    if (this.closeAlert === undefined) {
+      if (await this.ctx.isOverlayVisible()) return
+      // Alt-tab hides an open window until the player is back; closing it then would lose it.
+      if (await this.ctx.storage.get<boolean>('open')) return
+    }
     clearTimeout(this.closeAlert)
-    void this.ctx.storage.set('focus', { at: Date.now(), selected, alert: true })
+    void this.ctx.storage.set('focus', { at: Date.now(), league, selected: index, alert: true } satisfies Focus)
     this.ctx.openOverlay()
     this.closeAlert = setTimeout(() => {
       this.closeAlert = undefined
       this.ctx.closeOverlay()
+      // The window's copy isn't told when it was already hidden by alt-tab.
+      void this.ctx.storage.set('open', false)
     }, ALERT_MS)
   }
 
-  update(patch: Partial<Settings>): void {
-    this.set({ settings: { ...this.state.settings, ...patch } })
+  update(patch: Patch): void {
+    this.set({ settings: merge(this.state.settings, patch) })
     const edit = ++this.edits
+    if (patch.league !== undefined) {
+      this.findHome()
+      void this.refresh()
+    }
     // The other copy may have changed something else since this one last looked.
     this.saving = this.saving
       .then(async () => {
-        const stored = await this.ctx.storage.get<Partial<Settings>>('settings')
-        await this.ctx.storage.set('settings', { ...stored, ...patch })
+        const stored = await this.ctx.storage.get<Patch>('settings')
+        await this.ctx.storage.set('settings', merge(merge(DEFAULTS, stored), patch))
       })
       .catch((err) => this.ctx.log('settings not saved', err))
       .then(() => void (this.saved = edit))
@@ -349,10 +398,10 @@ export class Engine {
   }
 
   /** Opens the map window, on a list if one is given. */
-  openMap(focus: Omit<Focus, 'at'> = {}): void {
+  openMap(focus: Omit<Focus, 'at' | 'league'> = {}): void {
     clearTimeout(this.closeAlert)
     this.closeAlert = undefined
-    void this.ctx.storage.set('focus', { at: Date.now(), ...focus })
+    void this.ctx.storage.set('focus', { at: Date.now(), league: this.state.home, ...focus } satisfies Focus)
     this.ctx.openOverlay()
   }
 
@@ -367,9 +416,10 @@ export class Engine {
   async showOnMap(): Promise<void> {
     if (this.scanning) return
     this.scanning = true
-    await this.sync()
     try {
-      this.set({ scan: await this.scan() })
+      const { home } = this.state
+      await this.sync()
+      this.set({ scan: await this.scan(home) })
     } catch (err) {
       this.ctx.log('castle scan failed', err)
       this.set({ scan: { ok: false, text: 'The text reader didn’t start. It needs internet the first time.' } })
@@ -380,7 +430,8 @@ export class Engine {
     this.openMap({ selected: scan?.ok ? selected : null, scan: scan ?? undefined })
   }
 
-  private async scan(): Promise<State['scan']> {
+  /** `before` is the league whose castles were being kept up to date. */
+  private async scan(before: LeagueName): Promise<State['scan']> {
     const text = await readScreen(this.ctx, this.state.settings.scanDelay)
     if (text === null) return { ok: false, text: 'Path of Exile wasn’t in front, so there was nothing to read.' }
     const tip = parseTooltip(text)
@@ -388,6 +439,7 @@ export class Engine {
       this.ctx.log('no castle tooltip in', text)
       return { ok: false, text: 'No castle tooltip found. Hover a castle on the Atlas, then press the hotkey.' }
     }
+    if (this.state.home !== before || !this.state.snapshots[before]) await this.refresh()
     const { home, snapshots, learned } = this.state
     const snapshot = snapshots[home]
     if (!snapshot) return { ok: false, text: 'The castle feed hasn’t loaded yet.' }
@@ -401,14 +453,13 @@ export class Engine {
     this.set({ league: home, selected: castle.index })
     if (!sure) return { ok: true, unsure: true, text: `Probably ${label}. Another castle fits almost as well.` }
 
-    if (tip.name && tip.nameExact && !castleName(castle, home, learned)) {
-      const names = { ...learned, [home]: { ...learned[home], [castle.index]: [tip.name, castle.x, castle.y] } }
-      this.set({ learned: names as NameBook })
-      void this.ctx.storage.set('names', names)
-    }
+    if (tip.name && tip.nameExact) await this.learn(tip.name, castle, snapshot)
     // Power changes with strength, so it only says something about a feed that is as recent.
     const current =
-      !castle.underAttack && Math.abs((tip.commanders ?? 0) - castle.commanders) <= Math.max(3, castle.commanders * MAX_DRIFT)
+      tip.name !== null &&
+      tip.name === castleName(castle, home, this.state.learned) &&
+      !castle.underAttack &&
+      Math.abs((tip.commanders ?? 0) - castle.commanders) <= Math.max(3, castle.commanders * MAX_DRIFT)
     const reading = tip.power === null || !current ? null : toReading(new War(snapshot), castle, tip.power)
     if (reading) {
       const same = (r: Reading) =>
@@ -419,5 +470,26 @@ export class Engine {
     }
     const power = tip.power === null ? '' : `: ${tip.power.toLocaleString('en-US')} Power`
     return { ok: true, text: `Found ${tip.name ?? label}${power}` }
+  }
+
+  /** Remembers a name the feed doesn't give. A castle taken minutes ago is still
+   *  someone else's in the feed, and its name would go to another castle of the
+   *  same owner, so two updates of the feed have to agree. */
+  private async learn(name: string, castle: Castle, { league, updatedAt }: Snapshot): Promise<void> {
+    const { learned } = this.state
+    if (castleName(castle, league, {}) || castleName(castle, league, learned) === name) return
+    const { storage } = this.ctx
+    const key = [league, castle.index, castle.x, castle.y].join('/')
+    const heard = (await storage.get<Record<string, { name: string; at: number }>>('heard')) ?? {}
+    const first = heard[key]
+    if (first?.name !== name) return storage.set('heard', { ...heard, [key]: { name, at: updatedAt } })
+    if (first.at >= updatedAt) return
+    const others = Object.entries(learned[league] ?? {}).filter(([, entry]) => entry[0] !== name)
+    const names: NameBook = {
+      ...learned,
+      [league]: { ...Object.fromEntries(others), [castle.index]: [name, castle.x, castle.y] },
+    }
+    this.set({ learned: names })
+    await storage.set('names', names)
   }
 }

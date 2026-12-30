@@ -31,13 +31,19 @@ export function similarity(a: string, b: string): number {
 }
 
 const best = (text: string, options: string[]): [option: string, score: number] =>
-  options.reduce<[string, number]>((top, o) => {
-    const score = similarity(text, o)
-    return score > top[1] ? [o, score] : top
-  }, ['', 0])
+  options.reduce<[string, number]>(
+    (top, o) => {
+      const score = similarity(text, o)
+      return score > top[1] ? [o, score] : top
+    },
+    ['', 0],
+  )
 
 export function parseTooltip(text: string): Tooltip | null {
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean)
+  const lines = text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
   const account = text.match(/owned\s*by\s*[:;.]?\s*([^\s#]+(?: [^\s#]+)?)\s*#\s*(\d{4})/i)
   // "Stationed" sets the tooltip apart from this plugin's own window, which can be in the picture too.
   const commanders = text.match(/station\w*\s+commanders?\s*[:;.]?\s*(\d[\d.,]*)/i)

@@ -3,7 +3,7 @@
 export const FACTIONS = ['Ezomyte', 'Maraketh', 'Karui'] as const
 export type Faction = (typeof FACTIONS)[number]
 
-/** Feed league names, which are also Scalpel's names for them. */
+/** Feed league names. Scalpel uses the same ones, but may not offer SSF. */
 export const LEAGUES = [
   { name: 'Conquerors of Wraeclast', label: 'Trade', slug: 'trade' },
   { name: 'HC Conquerors of Wraeclast', label: 'Hardcore', slug: 'hc' },
@@ -29,6 +29,7 @@ export interface Castle {
   destroyed: boolean
   hasWeapon: boolean
   weaponPrepared: boolean
+  weaponPreparing: boolean
   weaponReadyAt: number | null
 }
 
@@ -78,7 +79,9 @@ export function parseFeed(json: unknown, league: LeagueName): Snapshot {
       destroyed: flags.Destroyed === true,
       hasWeapon: flags.HasWeapon === true,
       weaponPrepared: flags.WeaponPrepared === true,
-      weaponReadyAt: time(flags.weapon_ready_at),
+      weaponPreparing: flags.WeaponPreparing === true,
+      // GGG's docs can be read either way, and no weapon has been in the feed yet.
+      weaponReadyAt: time(flags.weapon_ready_at) ?? time(c.weapon_ready_at),
     })
   }
   if (!castles.length) throw new Error('The castle feed is empty')

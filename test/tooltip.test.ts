@@ -7,8 +7,10 @@ import fixture from './fixtures/trade.json'
 const READS = {
   full: 'ea.\nHiNEKoRA HoLp\nFacTi ON: Ezo MYTE\n(®\nOWNED BY: PLAYER0#1000\nSTATIONED COMMANDERS: 878\nA COASTAL GARRISON CARVED\n—\nEnemy Bis 851945\n85,674\n13,315\n2,998\n7,990\n"Required:\n567,963\n',
   cut: 'Ta WIEpel SRT\nHINEKORA HoLp i\nFACTION: EzoMYTE\nOWNED BY: PLAYER0#1000\nSTATIONED COMMANDERS: 878\nEnemy Power: 4851945\n1,51 |\n9,763\n11,981\n_ Required:\n4 567.963\n',
-  small: 'a\nHINEKORA Hotp\nNEP\nFACTION: EzomYTE\nOWNED BY: PLAYER0#1000\nSTATIONED COMMANDERS: 878\nEnemy Power\n851945\n.\n7.990)\n567,963\n',
-  block: '+ 44 HINEKORA HOLD Ns!\n© FACTION: EZOMYTE a\nOWNED BY: PLAYER0#1000 ps\nSTATIONED COMMANDERS: 878 :\nEnemy Power: €%851,945 .\n013,315 I] €12.998/%\n',
+  small:
+    'a\nHINEKORA Hotp\nNEP\nFACTION: EzomYTE\nOWNED BY: PLAYER0#1000\nSTATIONED COMMANDERS: 878\nEnemy Power\n851945\n.\n7.990)\n567,963\n',
+  block:
+    '+ 44 HINEKORA HOLD Ns!\n© FACTION: EZOMYTE a\nOWNED BY: PLAYER0#1000 ps\nSTATIONED COMMANDERS: 878 :\nEnemy Power: €%851,945 .\n013,315 I] €12.998/%\n',
 }
 const LEAGUE = 'Conquerors of Wraeclast'
 const trade = parseFeed(fixture, LEAGUE)
@@ -31,7 +33,8 @@ describe('castle tooltip', () => {
     expect(read('GREATWOIF KFFP')).toMatchObject({ nameExact: false })
   })
   it('is not misled by its own map window in the same picture', () => {
-    const own = 'Hinekora Hold Ezomyte\nOwner PLAYER0#1000\nCommanders 986\nPower about 852,000\nNeeded to siege about 568,000\n'
+    const own =
+      'Hinekora Hold Ezomyte\nOwner PLAYER0#1000\nCommanders 986\nPower about 852,000\nNeeded to siege about 568,000\n'
     expect(parseTooltip(own)).toBeNull()
     expect(parseTooltip(own + READS.full)).toMatchObject({ commanders: 878, power: 851_945 })
   })
@@ -41,12 +44,18 @@ describe('castle tooltip', () => {
   it('finds every owned castle from its owner and commanders alone', () => {
     const owned = trade.castles.filter((c) => c.account)
     const wrong = owned.filter((c) => {
-      const m = findCastle({ name: null, nameExact: false, account: c.account!.toUpperCase(), commanders: c.commanders + 2, power: null }, trade, {})
+      const m = findCastle(
+        { name: null, nameExact: false, account: c.account!.toUpperCase(), commanders: c.commanders + 2, power: null },
+        trade,
+        {},
+      )
       return m?.sure && m.castle.index !== c.index
     })
     expect(wrong).toEqual([])
   })
   it('does not guess when the owner is not in the feed', () => {
-    expect(findCastle({ name: null, nameExact: false, account: 'NOBODY#0001', commanders: 40, power: null }, trade, {})).toBeNull()
+    expect(
+      findCastle({ name: null, nameExact: false, account: 'NOBODY#0001', commanders: 40, power: null }, trade, {}),
+    ).toBeNull()
   })
 })

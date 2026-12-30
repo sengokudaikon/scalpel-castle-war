@@ -6,13 +6,17 @@ A [Scalpel](https://github.com/scalpelpoe/scalpel) plugin for the Path of Exile 
 - **Map window** you can move, stretch and pin over the game, like Scalpel's other windows. Use "Pop out" on the tab or the castle menu.
 - **Castle menu:** one hotkey opens a radial menu to find a castle, show or hide the window, open a list or change settings.
 - **Find this castle:** hover a castle on the Atlas and pick it in the menu. The window opens with that castle circled.
-- **In reach:** castles your army can siege now, or within three days if nothing changes hands.
+- **In reach:** castles where your army is big enough to start a siege, now or within three days if nothing changes hands. Winning takes more Power than starting.
 - **My castles:** strength, hourly change, and how many more commanders would stop a decline.
 - **Alerts** that open the window for 20 seconds with the castle circled. All of them are off until you turn them on.
 
+## Install
+
+Download `plugin.js` and `manifest.json` from the [latest release](https://github.com/sengokudaikon/scalpel-castle-war/releases/latest) into one folder. In Scalpel, open Settings, Developer and pick that folder with "Load unpacked plugin...".
+
 ## Setup
 
-Open Settings in the Castle War tab or the map window, and enter your account name or faction and your army's Power. Bind "Castle war menu" in Scalpel's Macros settings.
+Open Settings in the Castle War tab or the map window, and enter your account name or faction and your army's Power. Alerts and "Find this castle" follow the league set in Scalpel, so pick yours under League if Scalpel doesn't offer it, such as SSF. Bind "Castle war menu" in Scalpel's Macros settings.
 
 The castle menu needs a Scalpel version with `ctx.openRadialMenu`. On older ones there are two hotkeys instead: "Find castle on map" and "Show or hide castle map".
 
@@ -38,13 +42,16 @@ The feed has no castle names. Trade names are built in. Other leagues show numbe
 
 ```sh
 npm install
+npm run lint
 npm test
 npm run build
 ```
 
+Load `dist` with Scalpel's Settings, Developer, "Load unpacked plugin...".
+
 Under Scalpel's own `npm run dev`, GGG's feed is blocked by the browser, so castle data comes only from this repository's `data` branch. That copy can be hours old. For live data, run the built app with `npx electron-vite preview`.
 
-Then load `dist` with Scalpel's Settings, Developer, "Load unpacked plugin...".
+To release, set the new version in `manifest.json` and `package.json`, then push a matching tag such as `v0.1.0`. The release workflow checks, builds and publishes it. Scalpel's plugin registry needs the `plugin.js` checksum that the workflow prints.
 
 Castle data comes from the [Path of Exile developer API](https://www.pathofexile.com/developer/docs).
 

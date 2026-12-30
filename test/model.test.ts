@@ -20,7 +20,9 @@ describe('feed', () => {
   })
   it('skips junk entries and rejects a wrong shape', () => {
     const one = { index: 1, block_x: -1, block_y: 2 }
-    expect(parseFeed({ data: [one, null, {}], meta: { last_update: '2026-12-27T00:00:00Z' } }, LEAGUE).castles).toHaveLength(1)
+    expect(
+      parseFeed({ data: [one, null, {}], meta: { last_update: '2026-12-27T00:00:00Z' } }, LEAGUE).castles,
+    ).toHaveLength(1)
     expect(() => parseFeed({ error: 'x' }, LEAGUE)).toThrow()
   })
   it('names castles only on the block they were checked on', () => {
@@ -32,7 +34,11 @@ describe('feed', () => {
 
 describe('war rules', () => {
   it('matches the Power and siege requirement read in game at 34 castles', () => {
-    const castles = trade.castles.map((c, i) => ({ ...c, faction: i < 34 ? ('Ezomyte' as const) : ('Karui' as const), destroyed: false }))
+    const castles = trade.castles.map((c, i) => ({
+      ...c,
+      faction: i < 34 ? ('Ezomyte' as const) : ('Karui' as const),
+      destroyed: false,
+    }))
     const war = new War({ ...trade, castles })
     const c = { ...castles[0]!, strength: 0.96443 }
     expect(Math.abs(war.power(c) / 851_945 - 1)).toBeLessThan(0.0005)
@@ -68,12 +74,16 @@ describe('events', () => {
   const owned = trade.castles.find((c) => c.account && c.faction === 'Ezomyte')!
   const me = { faction: 'Ezomyte' as const, account: owned.account! }
   it('reports losing a castle and an attack on it', () => {
-    expect(changes(trade, edit(owned.index, { account: 'other#1', faction: 'Karui' }), me).map((e) => e.kind)).toEqual(['lost-mine'])
+    expect(changes(trade, edit(owned.index, { account: 'other#1', faction: 'Karui' }), me).map((e) => e.kind)).toEqual([
+      'lost-mine',
+    ])
     expect(changes(trade, edit(owned.index, { underAttack: true }), me).map((e) => e.kind)).toEqual(['attack-mine'])
   })
   it('reports a castle my faction took', () => {
     const enemy = trade.castles.find((c) => c.faction === 'Karui')!
-    expect(changes(trade, edit(enemy.index, { faction: 'Ezomyte', account: 'other#1' }), me).map((e) => e.kind)).toEqual(['gained'])
+    expect(
+      changes(trade, edit(enemy.index, { faction: 'Ezomyte', account: 'other#1' }), me).map((e) => e.kind),
+    ).toEqual(['gained'])
   })
   it('ignores the same reading and a castle that moved', () => {
     expect(changes(trade, trade, me)).toEqual([])

@@ -27,7 +27,9 @@ async function collect([slug, league]) {
   const dir = join(out, slug)
   const latest = join(dir, 'latest.json')
   mkdirSync(dir, { recursive: true })
-  const before = new Map(existsSync(latest) ? JSON.parse(readFileSync(latest, 'utf8')).data.map((c) => [c.index, key(c)]) : [])
+  const before = new Map(
+    existsSync(latest) ? JSON.parse(readFileSync(latest, 'utf8')).data.map((c) => [c.index, key(c)]) : [],
+  )
   const at = feed.meta.last_update
   const lines = feed.data
     .filter((c) => before.get(c.index) !== key(c))

@@ -132,7 +132,13 @@ export function WarMap({ war, label, isMine, highlight, selected, onSelect, heig
       <svg
         ref={svg}
         viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
-        style={{ display: 'block', width: '100%', height: '100%', cursor: hover !== null ? 'pointer' : zoom.k > 1 ? 'grab' : 'default', touchAction: 'none' }}
+        style={{
+          display: 'block',
+          width: '100%',
+          height: '100%',
+          cursor: hover !== null ? 'pointer' : zoom.k > 1 ? 'grab' : 'default',
+          touchAction: 'none',
+        }}
         role="img"
         aria-label={`Castle map, ${league}`}
         onPointerDown={(e) => (drag.current = { x: e.clientX, y: e.clientY, moved: false })}
@@ -169,7 +175,14 @@ export function WarMap({ war, label, isMine, highlight, selected, onSelect, heig
           )
         })}
         {pickedAt && (
-          <circle cx={pickedAt[0]} cy={pickedAt[1]} r={ring} fill="none" stroke="#fff" strokeWidth={Math.max(2, 1.6 * perPx)}>
+          <circle
+            cx={pickedAt[0]}
+            cy={pickedAt[1]}
+            r={ring}
+            fill="none"
+            stroke="#fff"
+            strokeWidth={Math.max(2, 1.6 * perPx)}
+          >
             <animate attributeName="r" values={`${ring * 2};${ring}`} dur="0.5s" repeatCount="1" />
           </circle>
         )}
@@ -200,9 +213,7 @@ export function WarMap({ war, label, isMine, highlight, selected, onSelect, heig
               {c.underAttack && (
                 <circle r={R + 3.5} fill="none" stroke="#fff" strokeWidth={2} strokeDasharray="4 2.5" />
               )}
-              {(c.hasWeapon || c.weaponPrepared) && (
-                <path d={STAR} fill="#fff" stroke="#171821" />
-              )}
+              {(c.hasWeapon || c.weaponPrepared) && <path d={STAR} fill="#fff" stroke="#171821" />}
             </g>
           )
         })}
@@ -248,7 +259,14 @@ export function WarMap({ war, label, isMine, highlight, selected, onSelect, heig
 
   function tool(name: string, icon: keyof typeof UI_ICONS, onClick: () => void, disabled = false) {
     return (
-      <button type="button" className="cw-btn cw-icon" aria-label={name} title={name} disabled={disabled} onClick={onClick}>
+      <button
+        type="button"
+        className="cw-btn cw-icon"
+        aria-label={name}
+        title={name}
+        disabled={disabled}
+        onClick={onClick}
+      >
         {UI_ICONS[icon]}
       </button>
     )

@@ -21,9 +21,11 @@ export function changes(prev: Snapshot, next: Snapshot, me: { faction: Faction |
     if (!before || before.x !== castle.x || before.y !== castle.y) continue
     const add = (kind: EventKind) => events.push({ kind, castle, before })
     const wasMine = sameAccount(before.account, me.account)
-    if (castle.destroyed && !before.destroyed) add('destroyed')
-    else if (wasMine && !sameAccount(castle.account, me.account)) add('lost-mine')
-    else if (me.faction && castle.faction === me.faction && before.faction !== me.faction) add('gained')
+    const fell = castle.destroyed && !before.destroyed
+    const lost = wasMine && !before.destroyed && (fell || !sameAccount(castle.account, me.account))
+    if (lost) add('lost-mine')
+    if (fell) add('destroyed')
+    else if (!lost && me.faction && castle.faction === me.faction && before.faction !== me.faction) add('gained')
     if (wasMine && castle.underAttack && !before.underAttack) add('attack-mine')
     if (castle.weaponPrepared && !before.weaponPrepared) add('weapon')
   }

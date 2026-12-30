@@ -8,17 +8,42 @@ import { toInk } from './ink'
 export const OCR_HEIGHT = 1300
 /** Free the text reader's memory when it hasn't been used for a while. */
 const IDLE_MS = 5 * 60_000
+/** The first start downloads about 10 MB. */
+const START_MS = 90_000
 
 let worker: Promise<Worker> | null = null
 let idle: ReturnType<typeof setTimeout> | undefined
 
 function reader(): Promise<Worker> {
-  worker ??= createWorker('eng', 1).then(async (w) => {
-    await w.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT, user_defined_dpi: '300' })
-    return w
+  if (worker) return worker
+  const starting = startReader()
+  worker = starting
+  starting.catch(() => {
+    if (worker === starting) worker = null
   })
-  worker.catch(() => (worker = null))
-  return worker
+  return starting
+}
+
+/** tesseract.js never settles when its language file fails to load, and only
+ *  tells `errorHandler`. */
+function startReader(): Promise<Worker> {
+  return new Promise((resolve, reject) => {
+    let over = false
+    const fail = (err: unknown) => {
+      over = true
+      clearTimeout(late)
+      reject(err instanceof Error ? err : new Error(String(err)))
+    }
+    const late = setTimeout(() => fail('The text reader took too long to start'), START_MS)
+    createWorker('eng', 1, { errorHandler: fail })
+      .then(async (w) => {
+        if (over) return void w.terminate()
+        await w.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT, user_defined_dpi: '300' })
+        clearTimeout(late)
+        resolve(w)
+      })
+      .catch(fail)
+  })
 }
 
 export function stopReader(): void {

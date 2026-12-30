@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fetchSnapshot } from '../src/feed'
+import { fetchSnapshot, parseFeed } from '../src/feed'
 import fixture from './fixtures/trade.json'
 
 const LEAGUE = 'HC SSF Conquerors of Wraeclast'
@@ -36,4 +36,14 @@ describe('fetching', () => {
     const { fetcher } = network({ [GGG]: blocked, [MIRROR]: () => new Response('', { status: 404 }) })
     await expect(fetchSnapshot(fetcher, LEAGUE)).rejects.toThrow('Failed to fetch')
   })
+})
+
+it('reads the siege weapon timer beside the flags or among them', () => {
+  const at = '2026-12-30T12:00:00Z'
+  const feed = structuredClone(fixture) as { data: object[]; meta: object }
+  Object.assign(feed.data[0]!, { weapon_ready_at: at })
+  Object.assign(feed.data[1]!, { flags: { WeaponPreparing: true, weapon_ready_at: at } })
+  const [beside, among] = parseFeed(feed, LEAGUE).castles
+  expect(beside?.weaponReadyAt).toBe(Date.parse(at))
+  expect(among).toMatchObject({ weaponPreparing: true, weaponReadyAt: Date.parse(at) })
 })
