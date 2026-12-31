@@ -223,7 +223,7 @@ export function Tab({ engine, openExternal, ring, popped = false }: Props) {
       {!state.error && snapshot?.backup && age > STALE_MS && (
         <Notice>{`Can’t reach GGG’s live feed from here. This is a backup copy from ${duration(age)} ago.`}</Notice>
       )}
-      {state.refreshed && <Notice ok={state.refreshed === 'Castles updated.'}>{state.refreshed}</Notice>}
+      {state.refreshed && <Notice ok>{state.refreshed}</Notice>}
       {!popped && !settings.account.trim() && !settings.faction && settings.army <= 0 && (
         <div className="cw-card cw-row">
           <span className="cw-grow">Add your account and army Power to see what you can siege.</span>

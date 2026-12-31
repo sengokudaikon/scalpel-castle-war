@@ -182,17 +182,37 @@ export class Engine {
   async follow(): Promise<void> {
     this.follower = true
     this.set({ view: null })
-    void this.ctx.storage.set('open', true)
+    let told = false
     this.ctx.onOverlayVisibility((visible) => {
-      void this.ctx.storage.set('open', visible)
-      this.stopTimers()
-      if (visible) this.resume()
-      else this.showSettings(false)
+      told = true
+      this.shown(visible)
     })
-    this.resume()
+    const visible = await this.ctx.isOverlayVisible()
+    if (this.stopped) return
+    if (!told) {
+      this.shown(visible)
+      if (!visible) this.awaitShown()
+    }
     const last = await this.ctx.storage.get<Snapshot>('last')
     if (last && !this.state.snapshots[last.league])
       this.set({ snapshots: { ...this.state.snapshots, [last.league]: last } })
+  }
+
+  private shown(visible: boolean): void {
+    void this.ctx.storage.set('open', visible)
+    this.stopTimers()
+    if (visible) this.resume()
+    else this.showSettings(false)
+  }
+
+  /** The window can load hidden: after a reload while it was closed, or during an
+   *  alt-tab. Scalpel doesn't tell the plugin when returning from the latter shows it. */
+  private awaitShown(): void {
+    const look = async () => {
+      const { timers } = this
+      if ((await this.ctx.isOverlayVisible()) && timers === this.timers) this.shown(true)
+    }
+    this.timers.push(setInterval(() => void look(), FOLLOW_MS))
   }
 
   private resume(): void {
@@ -268,12 +288,13 @@ export class Engine {
     stopReader()
   }
 
-  async refresh(): Promise<void> {
+  /** `fresh` asks GGG even when the browser's copy of the feed hasn't expired. */
+  async refresh(fresh = false): Promise<void> {
     if (this.stopped) return
     await this.sync()
     this.set({ loading: true })
     const { home, league } = this.state
-    const results = await Promise.allSettled([...new Set([home, league])].map((l) => this.load(l)))
+    const results = await Promise.allSettled([...new Set([home, league])].map((l) => this.load(l, fresh)))
     const failed = results.find((r) => r.status === 'rejected')
     if (failed) this.ctx.log('castle feed failed', failed.reason)
     this.set({
@@ -288,16 +309,16 @@ export class Engine {
     const before = this.state.snapshots[league]?.updatedAt ?? 0
     clearTimeout(this.clearRefreshed)
     this.set({ refreshed: null })
-    await this.refresh()
+    await this.refresh(true)
     const { error, snapshots } = this.state
     if (this.stopped || error || this.state.league !== league) return
     const newer = (snapshots[league]?.updatedAt ?? 0) > before
-    this.set({ refreshed: newer ? 'Castles updated.' : 'Nothing newer yet.' })
+    this.set({ refreshed: newer ? 'Castles updated.' : 'Up to date. GGG’s feed changes about every 5 minutes.' })
     this.clearRefreshed = setTimeout(() => this.set({ refreshed: null }), REFRESHED_MS)
   }
 
-  private async load(league: LeagueName): Promise<void> {
-    const next = await fetchSnapshot(this.ctx.fetch, league)
+  private async load(league: LeagueName, fresh: boolean): Promise<void> {
+    const next = await fetchSnapshot(this.ctx.fetch, league, fresh)
     const prev = this.state.snapshots[league]
     if (this.stopped) return
     if (prev && prev.updatedAt > next.updatedAt) {

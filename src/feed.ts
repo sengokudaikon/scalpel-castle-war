@@ -89,10 +89,11 @@ export function parseFeed(json: unknown, league: LeagueName): Snapshot {
 }
 
 /** The feed is cacheable for about five minutes, so repeat calls inside that
- *  time are answered from the browser cache and never reach GGG. */
-export async function fetchSnapshot(fetcher: typeof fetch, league: LeagueName): Promise<Snapshot> {
+ *  time are answered from the browser cache and never reach GGG, unless `fresh`.
+ *  A cached copy can outlive the next update by half a minute. */
+export async function fetchSnapshot(fetcher: typeof fetch, league: LeagueName, fresh = false): Promise<Snapshot> {
   const get = async (url: string): Promise<Snapshot> => {
-    const res = await fetcher(url, { signal: AbortSignal.timeout(TIMEOUT_MS) })
+    const res = await fetcher(url, { signal: AbortSignal.timeout(TIMEOUT_MS), cache: fresh ? 'no-cache' : 'default' })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return parseFeed(await res.json(), league)
   }

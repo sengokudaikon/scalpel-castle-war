@@ -19,6 +19,8 @@ function scalpel() {
     /** The main copy sees Scalpel's league change; the map window's copy never does. */
     league: 'Conquerors of Wraeclast',
     urls: [] as string[],
+    /** How each request was allowed to use the browser's copy. */
+    caches: [] as (string | undefined)[],
     onVisible: (_: boolean) => undefined as void,
   }
   const setOpen = (open: boolean) => {
@@ -31,7 +33,8 @@ function scalpel() {
       getLeague: () => (window ? 'Conquerors of Wraeclast' : host.league),
       onLeagueChange: () => () => undefined,
       log: () => undefined,
-      fetch: async (url: string) => {
+      fetch: async (url: string, init?: RequestInit) => {
+        host.caches.push(init?.cache)
         host.urls.push(decodeURIComponent(url))
         if (!host.backup) return Response.json(host.feed)
         if (url.includes('poecdn')) throw new TypeError('Failed to fetch')
@@ -176,12 +179,55 @@ it('says what pressing Refresh did, and not what the timer did', async () => {
   const { host, map } = await started()
   expect(map.state.refreshed).toBeNull()
   await map.refreshNow()
-  expect(map.state.refreshed).toBe('Nothing newer yet.')
+  expect(map.state.refreshed).toBe('Up to date. GGG’s feed changes about every 5 minutes.')
   await vi.advanceTimersByTimeAsync(5000)
   expect(map.state.refreshed).toBeNull()
   castleFalls(host)
   await map.refreshNow()
   expect(map.state.refreshed).toBe('Castles updated.')
+  map.stop()
+})
+
+it('looks past the browser’s copy of the feed only when Refresh is pressed', async () => {
+  const { host, map } = await started()
+  expect(host.caches).not.toContain('no-cache')
+  host.caches.length = 0
+  await map.refreshNow()
+  expect(host.caches).toEqual(['no-cache'])
+  map.stop()
+})
+
+it('still opens the window for an alert after the plugin was reloaded with the window closed', async () => {
+  const { host, main, map } = scalpel()
+  await main.start()
+  await map.follow()
+  main.update({ account: 'player0#1000', alerts: { ...main.state.settings.alerts, 'lost-mine': true } })
+  await vi.advanceTimersByTimeAsync(1000)
+  host.caches.length = 0
+  castleFalls(host)
+  await main.refresh()
+  expect(host.caches).toHaveLength(1)
+  expect(host.open).toBe(true)
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(map.state.selected).toBe(0)
+  main.stop()
+  map.stop()
+})
+
+it('works after loading during an alt-tab, which Scalpel ends without telling the plugin', async () => {
+  const { host, main, map } = scalpel()
+  await main.start()
+  main.openMap()
+  host.away = true
+  await map.follow()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(map.state.loading).toBe(false)
+  host.away = false
+  await vi.advanceTimersByTimeAsync(1000)
+  main.openMap({ view: 'reach' })
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(map.state.view).toBe('reach')
+  main.stop()
   map.stop()
 })
 
