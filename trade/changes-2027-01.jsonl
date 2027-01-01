@@ -9,3 +9,15 @@
 {"at":"2027-01-01T01:54:00Z","index":71,"block_x":-3,"block_y":20,"captured":"2027-01-01T01:24:59Z","faction":"Ezomyte","account":"DyrusNar#0791","relative_strength":1,"commanders":1,"flags":{}}
 {"at":"2027-01-01T01:54:00Z","index":93,"block_x":9,"block_y":3,"captured":"2026-12-31T21:05:17Z","faction":"Maraketh","account":"Pawuloniarz#7206","relative_strength":1,"commanders":16,"flags":{"UnderAttack":true}}
 {"at":"2027-01-01T01:54:00Z","index":94,"block_x":-20,"block_y":5,"captured":"2027-01-01T01:05:58Z","faction":"Karui","account":"Balzzar#4889","relative_strength":0.987987,"commanders":0,"flags":{}}
+{"at":"2027-01-01T09:26:31Z","index":6,"block_x":-12,"block_y":10,"captured":"2027-01-01T05:58:45Z","faction":"Ezomyte","account":"antz#8140","relative_strength":0.98268,"commanders":17,"flags":{}}
+{"at":"2027-01-01T09:26:31Z","index":8,"block_x":6,"block_y":1,"captured":"2027-01-01T08:35:13Z","faction":"Karui","account":"coznix#3255","relative_strength":0.995723,"commanders":3,"flags":{}}
+{"at":"2027-01-01T09:26:31Z","index":26,"block_x":4,"block_y":10,"captured":"2027-01-01T08:04:55Z","faction":"Maraketh","account":"SGH#4733","relative_strength":0.993197,"commanders":4,"flags":{}}
+{"at":"2027-01-01T09:26:31Z","index":42,"block_x":11,"block_y":5,"captured":"2027-01-01T04:18:55Z","faction":"Maraketh","account":"kimwrong#6650","relative_strength":1,"commanders":19,"flags":{}}
+{"at":"2027-01-01T09:26:31Z","index":48,"block_x":1,"block_y":8,"captured":"2027-01-01T08:09:31Z","faction":"Ezomyte","account":"EngineerSTG","relative_strength":0.993795,"commanders":7,"flags":{}}
+{"at":"2027-01-01T09:26:31Z","index":50,"block_x":-9,"block_y":17,"captured":"2027-01-01T05:14:46Z","faction":"Ezomyte","account":"Kajean#2088","relative_strength":1,"commanders":23,"flags":{}}
+{"at":"2027-01-01T09:26:31Z","index":51,"block_x":-20,"block_y":1,"captured":"2027-01-01T07:56:41Z","faction":"Karui","account":"Sheba1#3898","relative_strength":0.947605,"commanders":0,"flags":{}}
+{"at":"2027-01-01T09:26:31Z","index":55,"block_x":1,"block_y":10,"captured":"2027-01-01T03:16:12Z","faction":"Ezomyte","account":"sheepishly#0338","relative_strength":1,"commanders":115,"flags":{}}
+{"at":"2027-01-01T09:26:31Z","index":57,"block_x":-7,"block_y":7,"captured":"2027-01-01T07:38:01Z","faction":"Maraketh","account":"SoNiken#0723","relative_strength":0.918626,"commanders":4,"flags":{}}
+{"at":"2027-01-01T09:26:31Z","index":68,"block_x":-1,"block_y":9,"captured":"2027-01-01T03:55:04Z","faction":"Ezomyte","account":"NotTyke#5899","relative_strength":1,"commanders":415,"flags":{}}
+{"at":"2027-01-01T09:26:31Z","index":75,"block_x":3,"block_y":6,"captured":"2027-01-01T08:23:09Z","faction":"Maraketh","account":"jdwka#5878","relative_strength":0.994809,"commanders":5,"flags":{}}
+{"at":"2027-01-01T09:26:31Z","index":93,"block_x":9,"block_y":3,"captured":"2026-12-31T21:05:17Z","faction":"Maraketh","account":"Pawuloniarz#7206","relative_strength":1,"commanders":46,"flags":{}}
